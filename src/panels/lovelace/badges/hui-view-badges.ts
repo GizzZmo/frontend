@@ -12,6 +12,7 @@ import "../../../components/ha-svg-icon";
 import type { HomeAssistant } from "../../../types";
 import "../components/hui-badge-edit-mode";
 import { moveBadge } from "../editor/config-util";
+import type { LovelaceCardPath } from "../editor/lovelace-path";
 import type { Lovelace } from "../types";
 import type { HuiBadge } from "./hui-badge";
 
@@ -89,6 +90,20 @@ export class HuiViewBadges extends LitElement {
     this.lovelace!.saveConfig(newConfig);
   }
 
+  private _badgeAdded(ev) {
+    ev.stopPropagation();
+    const { index, data } = ev.detail;
+    const oldPath = data as LovelaceCardPath;
+    const newPath = [this.viewIndex!, index] as LovelaceCardPath;
+    const newConfig = moveBadge(this.lovelace!.config, oldPath, newPath);
+    this.lovelace!.saveConfig(newConfig);
+  }
+
+  private _badgeRemoved(ev) {
+    ev.stopPropagation();
+    // Do nothing, it's handle by the "card-added" event from the new parent.
+  }
+
   private _dragStart() {
     this._dragging = true;
   }
@@ -114,6 +129,8 @@ export class HuiViewBadges extends LitElement {
             <ha-sortable
               .disabled=${!editMode}
               @item-moved=${this._badgeMoved}
+              @item-added=${this._badgeAdded}
+              @item-removed=${this._badgeRemoved}
               @drag-start=${this._dragStart}
               @drag-end=${this._dragEnd}
               group="badge"
@@ -126,21 +143,25 @@ export class HuiViewBadges extends LitElement {
                 ${repeat(
                   badges,
                   (badge) => this._getBadgeKey(badge),
-                  (badge, idx) => html`
-                    ${editMode
-                      ? html`
-                          <hui-badge-edit-mode
-                            data-sortable
-                            .hass=${this.hass}
-                            .lovelace=${this.lovelace}
-                            .path=${[this.viewIndex, idx]}
-                            .hiddenOverlay=${this._dragging}
-                          >
-                            ${badge}
-                          </hui-badge-edit-mode>
-                        `
-                      : badge}
-                  `
+                  (badge, idx) => {
+                    const badgePath = [this.viewIndex, idx] as LovelaceCardPath;
+                    return html`
+                      ${editMode
+                        ? html`
+                            <hui-badge-edit-mode
+                              data-sortable
+                              .hass=${this.hass}
+                              .lovelace=${this.lovelace}
+                              .path=${[this.viewIndex, idx]}
+                              .hiddenOverlay=${this._dragging}
+                              .sortableData=${badgePath}
+                            >
+                              ${badge}
+                            </hui-badge-edit-mode>
+                          `
+                        : badge}
+                    `;
+                  }
                 )}
                 ${editMode
                   ? html`
